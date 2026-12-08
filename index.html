@@ -2345,22 +2345,25 @@ hmoDb = db;
             if (currentUserId === session.user.id) return;
             currentUserId = session.user.id;
             $('lockPass').value = '';
-            $('lockScreen').classList.add('hidden'); hideLoading();
+            showLoading();   // a tela "Entrando…" fica até os dados carregarem (e cobre o formulário de acesso)
+            $('lockScreen').classList.add('hidden');
             resetIdle();
             setStatus('Carregando…');
-            let name = String(session.user.email || '').split('@')[0];
             try {
-                const { data } = await sb.from('profiles').select('display_name').eq('id', session.user.id).maybeSingle();
-                if (data && data.display_name) name = data.display_name;
-            } catch (e) {}
-            $('userBadge').textContent = '';
-            $('menuUserName').textContent = name;
-            $('menuUserEmail').textContent = session.user.email || '';
-            // a placa é a primeira leitura: se chegar depois, o app já estaria usável
-            try { const { data: ad0 } = await sb.from('tb_admins').select('user_id').eq('user_id', currentUserId).maybeSingle(); invIsAdmin = !!ad0; } catch (e) {}
-            if (await mntGate()) { setStatus('Em manutenção'); return; }
-            await reloadAll();
-            invAdminInit();
+                let name = String(session.user.email || '').split('@')[0];
+                try {
+                    const { data } = await sb.from('profiles').select('display_name').eq('id', session.user.id).maybeSingle();
+                    if (data && data.display_name) name = data.display_name;
+                } catch (e) {}
+                $('userBadge').textContent = '';
+                $('menuUserName').textContent = name;
+                $('menuUserEmail').textContent = session.user.email || '';
+                // a placa é a primeira leitura: se chegar depois, o app já estaria usável
+                try { const { data: ad0 } = await sb.from('tb_admins').select('user_id').eq('user_id', currentUserId).maybeSingle(); invIsAdmin = !!ad0; } catch (e) {}
+                if (await mntGate()) { setStatus('Em manutenção'); return; }
+                await reloadAll();
+                invAdminInit();
+            } finally { hideLoading(); }
         }
         function initAuth() {
             if (!sb) { $('lockError').textContent = 'A biblioteca do banco de dados não carregou. Recarregue a página.'; return; }
@@ -4528,11 +4531,11 @@ hmoDb = db;
             }
             const btn = $('lockBtn');
             btn.disabled = true; btn.textContent = 'Entrando…'; err.textContent = '';
-            loadTimer = setTimeout(showLoading, 120);   // só aparece se o acesso demorar um instante (sem piscar)
+            showLoading();
             let entrou = false;
             try {
                 const { error } = await sb.auth.signInWithPassword({ email, password });
-                if (!error) { entrou = true; loadTimer = setTimeout(showLoading, 0); setTimeout(() => { if ($('lockScreen') && !$('lockScreen').classList.contains('hidden')) hideLoading(); }, 15000); }
+                if (!error) { entrou = true; setTimeout(hideLoading, 25000); }   // rede de segurança: a animação não fica presa
                 if (error) {
                     $('lockPass').value = '';
                     if (error.status === 400 || /invalid/i.test(error.message || '')) {
