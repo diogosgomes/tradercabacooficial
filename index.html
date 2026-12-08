@@ -378,9 +378,12 @@
         <div class="bg-cardBg border border-gray-800 p-4 sm:p-6 rounded-xl shadow-lg">
             <div class="flex flex-wrap gap-2 justify-between items-center mb-4">
                 <h2 class="text-sm sm:text-base font-bold text-gray-200">Capital Curve (Evolução Patrimonial)</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                <select id="chartMonth" onchange="setChartMonth(this.value)" aria-label="Período do gráfico" class="bg-gray-900 border border-gray-700 text-gray-200 text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-blue-500"><option value="">Todo o período</option></select>
                 <div class="flex rounded-lg border border-gray-700 overflow-hidden text-xs">
                     <button id="modeCap" onclick="setChartMode('capital')" class="px-2.5 py-1.5 bg-gray-700 text-white font-semibold">Capital atual</button>
                     <button id="modeOps" onclick="setChartMode('ops')" class="px-2.5 py-1.5 text-gray-400 hover:text-gray-200">Só operações</button>
+                </div>
                 </div>
             </div>
             <div class="h-60 sm:h-72 w-full">
@@ -708,7 +711,7 @@
         const BANKS_TOP = ['Nubank', 'Itaú', 'Bradesco', 'Banco do Brasil', 'Caixa Econômica Federal', 'Santander', 'Banco Inter', 'C6 Bank', 'XP Investimentos', 'BTG Pactual'];
         // Ambiente HMO: as credenciais de teste ficam guardadas (somente como hash) no banco do próprio HMO, em config/hmo.
         // Nenhuma senha fica escrita no código.
-        const HMO_VERSION = 'V171';   // atualizar a cada publicação no HMO (número da versão do artifact)
+        const HMO_VERSION = 'V172';   // atualizar a cada publicação no HMO (número da versão do artifact)
         let hmoDb = null, hmoCred = null, hmoState = 'init';
         const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
@@ -4630,7 +4633,7 @@ hmoDb = db;
             }, true);
         })();
 
-        let flows = [], chartMode = 'capital';
+        let flows = [], chartMode = 'capital', chartMonth = '';
         let expandedOps, expandedFlow;   
         let lastCurMonth;
         function curMonthKey() { const [y, m] = todayLocalISO().split('-'); return `${y}-${m}`; }
@@ -4697,6 +4700,8 @@ hmoDb = db;
             $('modeOps').className = 'px-2.5 py-1.5 ' + (m === 'ops' ? 'bg-gray-700 text-white font-semibold' : 'text-gray-400 hover:text-gray-200');
             processAndRender();
         }
+
+        function setChartMonth(v) { chartMonth = v; processAndRender(); }
 
         function setFlowType(t, keepBanks) {
             flowType = t;
@@ -4915,19 +4920,39 @@ hmoDb = db;
         }
 
         function updateChart(view, flowList) {
+            const ymOf = d => { const [, mm, yy] = String(d).split('/'); return `${yy}-${mm}`; };
+            const ymLbl = k => { const [yy, mm] = k.split('-'); const n = MESES[+mm - 1]; return n.charAt(0).toUpperCase() + n.slice(1) + '/' + yy; };
+            // seletor de período: meses que têm operação ou movimentação, do mais recente ao mais antigo
+            const months = [...new Set([...view.map(d => ymOf(d.date)), ...flowList.map(f => ymOf(f.date))])].sort().reverse();
+            if (chartMonth && !months.includes(chartMonth)) chartMonth = '';
+            const sel = $('chartMonth'), sig = months.join('|');
+            if (sel.dataset.sig !== sig) {
+                sel.dataset.sig = sig;
+                sel.innerHTML = '<option value="">Todo o período</option>' + months.map(k => `<option value="${k}">${ymLbl(k)}</option>`).join('');
+            }
+            sel.value = chartMonth;
             let labels, data, label;
             if (chartMode === 'ops') {
-                labels = view.map((d, i) => `${d.date} (${i + 1})`);
-                data = view.map(d => d.accum);
-                label = 'Lucro acumulado (R$)';
+                const vv = chartMonth ? view.filter(d => ymOf(d.date) === chartMonth) : view;
+                let a = 0;
+                labels = vv.map((d, i) => `${d.date} (${i + 1})`);
+                data = vv.map(d => chartMonth ? (a = Math.round((a + d.result) * 100) / 100) : d.accum);
+                label = chartMonth ? 'Lucro acumulado no mês (R$)' : 'Lucro acumulado (R$)';
             } else {
-                const ev = [
-                    ...view.map(d => ({ ts: d.ts || 0, v: Number(d.result) || 0, t: d.date + ' · Op' })),
-                    ...flowList.map(f => ({ ts: flowChartTs(f), v: (f.type === 'Saque' ? -1 : 1) * (Number(f.amount) || 0), t: f.date + ' · ' + f.type }))
+                const all = [
+                    ...view.map(d => ({ ts: d.ts || 0, v: Number(d.result) || 0, t: d.date + ' · Op', ym: ymOf(d.date) })),
+                    ...flowList.map(f => ({ ts: flowChartTs(f), v: (f.type === 'Saque' ? -1 : 1) * (Number(f.amount) || 0), t: f.date + ' · ' + f.type, ym: ymOf(f.date) }))
                 ].sort((a, b) => a.ts - b.ts);
                 let c = 0;
-                labels = ev.map(e => e.t);
-                data = ev.map(e => { c += e.v; return Math.round(c * 100) / 100; });
+                labels = []; data = [];
+                if (chartMonth) {
+                    // capital real: parte do saldo acumulado até o fim do mês anterior
+                    all.filter(e => e.ym < chartMonth).forEach(e => { c += e.v; });
+                    labels.push('Saldo inicial'); data.push(Math.round(c * 100) / 100);
+                }
+                all.filter(e => !chartMonth || e.ym === chartMonth).forEach(e => {
+                    c += e.v; labels.push(e.t); data.push(Math.round(c * 100) / 100);
+                });
                 label = 'Capital atual (R$)';
             }
             capitalCurveChart.data.labels = labels;
@@ -5917,7 +5942,7 @@ hmoDb = db;
                         <label class="block text-xs text-gray-400 mb-1" for="gdBank" id="gdBankLb">Banco de origem</label><input id="gdBank" maxlength="40" autocomplete="off" placeholder="Ex.: Nubank" class="${IN}">` + panel('Valor Investido e Capital Atual.'),
                     b: B('data-save', 'Continuar', P) },
                 4: { t: 'Capital atual', h: () => lead('<b class="text-gray-200">Capital atual</b> é o saldo na sua corretora: o capital investido mais o lucro (ou menos o prejuízo) líquido das operações. O <b class="text-gray-200">Valor investido</b> é o que você aportou e ainda está lá. O Capital atual muda a cada operação lançada.')
-                        + `<div class="mt-3 rounded-lg border border-gray-700 bg-gray-800/40 px-3 py-2 text-xs space-y-1"><p>Capital investido hoje: <b class="text-gray-100">${esc(g('metricInvested'))}</b></p><p>Capital atual hoje: <b class="text-gray-100">${esc(g('metricCapital'))}</b></p></div>` + panel('Capital Atual e a curva Capital Curve (Evolução Patrimonial).'),
+                        + `<div class="mt-3 rounded-lg border border-gray-700 bg-gray-800/40 px-3 py-2 text-xs space-y-1"><p>Capital investido hoje: <b class="text-gray-100">${esc(g('metricInvested'))}</b></p><p>Capital atual hoje: <b class="text-gray-100">${esc(g('metricCapital'))}</b></p></div>` + panel('Capital Atual e a curva Capital Curve (Evolução Patrimonial). Na curva, escolha um mês no seletor para ver só aquele período.'),
                     b: B('data-next', 'Continuar', P) },
                 5: { t: 'Suas operações', h: () => lead('Cada operação vai em <b class="text-gray-200">📈 Nova operação</b> (ou no ⚡ Atalhos): data, horários, ativo, <b class=\"text-gray-200\">compra ou venda</b> (obrigatório nas operações novas), contratos, setup (obrigatório), tipo (Gain ou Loss), pontos e <b class=\"text-gray-200\">resultado bruto</b> em R$. Se quiser, informe também os <b class=\"text-gray-200\">custos da corretora</b>: o app calcula o <b class=\"text-gray-200\">líquido</b>, que alimenta o Capital atual e os relatórios (o Gain/Loss segue o bruto). No histórico, abra o mês para ver, editar ou excluir cada linha.') + panel('Total Net Profit, Capital Atual, Gain/Loss, Win Rate, Best Setup, Capital Curve e o bloco Mês atual × mês anterior.'),
                     b: B('data-act="op"', '📈 Lançar minha primeira operação') + B('data-next', 'Continuar', P) },
