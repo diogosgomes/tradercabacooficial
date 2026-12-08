@@ -40,6 +40,14 @@
         }
     </script>
     <style>
+        /* V179: funcionalidades abrem como página (sem nada atrás), como no Rodaliq */
+        .pgm { background: #0b0f19 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; align-items: flex-start !important; justify-content: center !important; overflow-y: auto !important; padding: 0 !important; }
+        .pgm > div:first-child { max-width: 760px !important; width: 100% !important; max-height: none !important; height: auto !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important; padding: 24px 16px 56px !important; margin: 0 auto; }
+        #tradeModal.pgm, #flowModal.pgm, #noteModal.pgm, #pwdModal.pgm { z-index: 95 !important; }
+        html[data-theme="light"] .pgm { background: #F3F4F6 !important; }
+        #bellMenu:not(.hidden) { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; max-height: none !important; z-index: 95 !important; background: #0b0f19 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 20px max(16px, calc((100vw - 760px) / 2)) 56px !important; }
+        html[data-theme="light"] #bellMenu:not(.hidden) { background: #F3F4F6 !important; }
+        body:has(#bellMenu:not(.hidden)) #fabWrap { display: none !important; }
         html.booting #lockScreen { display: none !important; }
         html.booting #loadScreen { display: flex !important; }
         #loadScreen .cd { animation: cdl 2.8s ease-in-out infinite; animation-delay: calc(var(--i) * .3s); opacity: 0; }
@@ -527,7 +535,7 @@
     </div>
 
     <!-- Modal de Registro -->
-    <div id="tradeModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div id="tradeModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50 pgm">
         <div class="bg-cardBg border border-gray-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-gray-800 pb-3">
                 <h3 id="modalTitle" class="text-lg font-bold text-gray-100">Registrar Nova Operação</h3>
@@ -542,11 +550,11 @@
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-400 mb-1">H. Entrada</label>
-                        <input type="text" id="tTimeIn" inputmode="numeric" maxlength="5" autocomplete="off" value="12:00" placeholder="HH:MM" class="w-full bg-darkBg border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200">
+                        <input type="text" id="tTimeIn" inputmode="numeric" maxlength="5" autocomplete="off" value="" placeholder="HH:MM" class="w-full bg-darkBg border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200">
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-400 mb-1">H. Saída</label>
-                        <input type="text" id="tTimeOut" inputmode="numeric" maxlength="5" autocomplete="off" value="12:10" placeholder="HH:MM" class="w-full bg-darkBg border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200">
+                        <input type="text" id="tTimeOut" inputmode="numeric" maxlength="5" autocomplete="off" value="" placeholder="HH:MM" class="w-full bg-darkBg border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200">
                     </div>
                 </div>
 
@@ -616,7 +624,7 @@
         </div>
     </div>
 
-    <div id="flowModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div id="flowModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50 pgm">
         <div class="bg-cardBg border border-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-gray-800 pb-3">
                 <h3 id="flowTitle" class="text-lg font-bold text-gray-100">Nova movimentação financeira</h3>
@@ -652,7 +660,7 @@
     </div>
 
 
-    <div id="noteModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div id="noteModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50 pgm">
         <div class="bg-cardBg border border-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-gray-800 pb-3">
                 <h3 id="noteTitle" class="text-lg font-bold text-gray-100">Nota do dia</h3>
@@ -692,7 +700,7 @@
         </div>
     </div>
 
-    <div id="pwdModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div id="pwdModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50 pgm">
         <div class="bg-cardBg border border-gray-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
             <div class="flex justify-between items-center border-b border-gray-800 pb-3">
                 <h3 class="text-lg font-bold text-gray-100" id="pwdTitle">Trocar senha</h3>
@@ -725,7 +733,7 @@
         const BANKS_TOP = ['Nubank', 'Itaú', 'Bradesco', 'Banco do Brasil', 'Caixa Econômica Federal', 'Santander', 'Banco Inter', 'C6 Bank', 'XP Investimentos', 'BTG Pactual'];
         // Ambiente HMO: as credenciais de teste ficam guardadas (somente como hash) no banco do próprio HMO, em config/hmo.
         // Nenhuma senha fica escrita no código.
-        const HMO_VERSION = 'V177';   // atualizar a cada publicação no HMO (número da versão do artifact)
+        const HMO_VERSION = 'V179';   // atualizar a cada publicação no HMO (número da versão do artifact)
         let hmoDb = null, hmoCred = null, hmoState = 'init';
         const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
@@ -1473,7 +1481,7 @@
         function openSetupsModal() {
             if (document.getElementById('setupsOv')) return;
             const ov = document.createElement('div'); ov.id = 'setupsOv';
-            ov.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70';
+            ov.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70 pgm';
             ov.innerHTML = `<div class="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border border-gray-600 bg-gray-900 text-sm text-gray-200 shadow-2xl"><div class="flex items-center justify-between px-4 py-3 border-b border-gray-700"><h3 class="text-base font-bold">🧩 Gerenciar setups</h3><button type="button" id="suClose" class="px-3 py-1 rounded-lg bg-gray-700 text-white text-xs font-semibold">Fechar</button></div><div id="suBody" class="p-4 overflow-y-auto text-xs"></div></div>`;
             document.body.appendChild(ov);
             ov.querySelector('#suClose').onclick = () => ov.remove();
@@ -1487,7 +1495,7 @@
         async function openAuditModal() {
             const PAGE = 50;
             const ov = document.createElement('div');
-            ov.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70';
+            ov.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70 pgm';
             ov.innerHTML = `<div class="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-xl border border-gray-600 bg-gray-900 text-sm text-gray-200 shadow-2xl">
                 <div class="flex items-center justify-between px-4 py-3 border-b border-gray-700">
                     <h3 class="text-base font-bold">📋 Histórico de auditoria</h3>
@@ -1978,8 +1986,9 @@ hmoDb = db;
                 sel.value = row.setup;
             } else {
                 setField('tDate', todayLocalISO());
-                setField('tTimeIn', '12:00');
-                setField('tTimeOut', '12:10');
+                const agora = new Date();
+                setField('tTimeIn', String(agora.getHours()).padStart(2, '0') + ':' + String(agora.getMinutes()).padStart(2, '0'));   // hora do computador
+                setField('tTimeOut', '');   // saída em branco: só o formato HH:MM aparece
                 setField('tAsset', 'WIN - Mini Índice');
                 setField('tContracts', 1);
                 setField('tType', 'Gain');
@@ -2077,10 +2086,13 @@ hmoDb = db;
             const date = rawDate.split('-').reverse().join('/');
             const timeIn = normTime(document.getElementById('tTimeIn').value);
             const timeOut = normTime(document.getElementById('tTimeOut').value);
+            if (!document.getElementById('tTimeIn').value.trim()) { showToast('Informe o horário de entrada (HH:MM).', 'err'); document.getElementById('tTimeIn').focus(); return; }
+            if (!document.getElementById('tTimeOut').value.trim()) { showToast('Informe o horário de saída (HH:MM).', 'err'); document.getElementById('tTimeOut').focus(); return; }
             if (!timeIn || !timeOut) {
                 showToast('Horário inválido. Use HH:MM, por exemplo 12:00.', 'err');
                 return;
             }
+            if (timeOut < timeIn) { showToast('O horário de saída não pode ser antes do de entrada.', 'err'); document.getElementById('tTimeOut').focus(); return; }
 
             const btn = document.getElementById('submitBtn');
             btn.disabled = true;
@@ -2164,7 +2176,7 @@ hmoDb = db;
         try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (themeGet() === 'auto') themeApply(); }); } catch (e) {}
         function openThemeModal() {
             const ov = document.createElement('div');
-            ov.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70';
+            ov.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70 pgm';
             const cur = themeGet();
             const opt = (v, ic, sub) => `<label class="flex items-start gap-3 p-3 rounded-lg border ${cur === v ? 'border-blue-500 bg-blue-950' : 'border-gray-700'} cursor-pointer mb-2"><input type="radio" name="thSel" value="${v}" ${cur === v ? 'checked' : ''} class="mt-1"><span><span class="font-bold text-gray-100">${ic} ${THEME_NAMES[v]}</span><span class="block text-xs text-gray-400">${sub}</span></span></label>`;
             ov.innerHTML = `<div class="w-full max-w-sm rounded-xl border border-gray-600 bg-gray-900 text-sm text-gray-200 shadow-2xl">
@@ -3721,7 +3733,7 @@ hmoDb = db;
         async function openRecModal() {
             if (!recCanOpen()) { showToast('O canal de conversa está desligado no momento.', 'err'); return; }
             const o = document.createElement('div'); o.dataset.keepBell = '1';
-            o.className = 'fixed inset-0 z-[115] flex items-end sm:items-center justify-center p-0 sm:p-3 bg-black/70';
+            o.className = 'fixed inset-0 z-[115] flex items-end sm:items-center justify-center p-0 sm:p-3 bg-black/70 pgm';
             o.innerHTML = `<div class="w-full max-w-md h-full sm:h-auto sm:max-h-[92vh] flex flex-col rounded-none sm:rounded-xl border border-gray-600 bg-gray-900 text-sm text-gray-200 shadow-2xl">
                 <div class="px-4 pt-4 pb-2 border-b border-gray-700">
                     <div class="flex items-start justify-between gap-2">
@@ -3985,7 +3997,7 @@ hmoDb = db;
             return out;
         }
         function openDonModal() {
-            const o = document.createElement('div'); o.className = 'fixed inset-0 z-[100] flex items-center justify-center p-3 bg-black/70'; o.dataset.keepBell = '1';
+            const o = document.createElement('div'); o.className = 'fixed inset-0 z-[100] flex items-center justify-center p-3 bg-black/70 pgm'; o.dataset.keepBell = '1';
             const vs = donCfg.vals.map(v => num(v));
             o.innerHTML = `<div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-xl border border-gray-600 bg-gray-900 p-4 text-sm text-gray-200 shadow-2xl">
                 <h3 class="text-base font-bold mb-2">💚 Ajude a manter o My Trade Dash</h3>
@@ -4047,7 +4059,7 @@ hmoDb = db;
         }
         function openAjustes() {
             if (!invIsMaster()) return;
-            const o = document.createElement('div'); o.className = 'fixed inset-0 z-[110] flex items-center justify-center p-3 bg-black/70'; o.dataset.keepBell = '1';
+            const o = document.createElement('div'); o.className = 'fixed inset-0 z-[110] flex items-center justify-center p-3 bg-black/70 pgm'; o.dataset.keepBell = '1';
             const vs = donCfg.vals.map(v => num(v));
             o.innerHTML = `<div class="w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-xl border border-gray-600 bg-gray-900 p-4 text-sm text-gray-200 shadow-2xl">
                 <p class="font-bold mb-1">⚙ Ajustes do app</p>
@@ -4327,7 +4339,7 @@ hmoDb = db;
         }
         async function openCorModal() {
             if ($('corOv')) return;
-            const o = document.createElement('div'); o.id = 'corOv'; o.className = 'fixed inset-0 z-[120] flex items-center justify-center p-3 bg-black/70';
+            const o = document.createElement('div'); o.id = 'corOv'; o.className = 'fixed inset-0 z-[120] flex items-center justify-center p-3 bg-black/70 pgm';
             const inp = 'class="w-full bg-darkBg border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100"';
             o.innerHTML = `<div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-gray-700 bg-gray-900 p-5 text-sm text-gray-200 shadow-2xl">
                 <h3 class="text-base font-bold mb-1">✏ Corrigir meus dados</h3>
@@ -4406,7 +4418,7 @@ hmoDb = db;
         }
         function openExclModal() {
             const m = excMine;
-            const ov = document.createElement('div'); ov.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70';
+            const ov = document.createElement('div'); ov.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70 pgm';
             const pend = m && m.status === 'novo';
             ov.innerHTML = `<div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-xl border border-gray-600 bg-gray-900 p-4 text-sm text-gray-200 shadow-2xl">
                 <h3 class="text-base font-bold mb-2">🗑 Excluir minha conta</h3>
@@ -5932,7 +5944,7 @@ hmoDb = db;
             const gate = mode === 'gate';
             const o = document.createElement('div'); o.id = 'termsOv';
             if (gate) o.dataset.noBack = '1';
-            o.className = 'fixed inset-0 z-[130] flex items-center justify-center p-3 bg-black/80';
+            o.className = 'fixed inset-0 z-[130] flex items-center justify-center p-3 bg-black/80 pgm';
             o.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="termsTtl" class="w-full max-w-lg max-h-[92vh] flex flex-col rounded-xl border border-gray-600 bg-gray-900 text-sm text-gray-200 shadow-2xl">
                 <div class="px-4 pt-4 pb-2"><div class="flex items-start justify-between gap-2"><h3 id="termsTtl" class="text-base font-bold">${gate ? 'Antes de continuar' : '📄 Termos e privacidade'}</h3>${gate ? '' : '<button type="button" data-c class="px-3 py-1 rounded-lg bg-gray-700 text-white text-xs font-semibold">Fechar</button>'}</div>
                     ${gate ? '<p class="text-xs text-gray-400 mt-1">Para usar o My Trade Dash, leia e aceite os Termos de uso e a Política de privacidade.</p>' : ''}
@@ -6016,7 +6028,7 @@ hmoDb = db;
         function openGuide(auto) {
             if ($('guideOv')) return;
             const o = document.createElement('div'); o.id = 'guideOv';
-            o.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70';
+            o.className = 'fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/70 pgm';
             document.body.appendChild(o);
             let step = 1, saved1 = false, pill = null;
             const today = todayLocalISO();
