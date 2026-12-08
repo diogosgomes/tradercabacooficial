@@ -711,7 +711,7 @@
         const BANKS_TOP = ['Nubank', 'Itaú', 'Bradesco', 'Banco do Brasil', 'Caixa Econômica Federal', 'Santander', 'Banco Inter', 'C6 Bank', 'XP Investimentos', 'BTG Pactual'];
         // Ambiente HMO: as credenciais de teste ficam guardadas (somente como hash) no banco do próprio HMO, em config/hmo.
         // Nenhuma senha fica escrita no código.
-        const HMO_VERSION = 'V172';   // atualizar a cada publicação no HMO (número da versão do artifact)
+        const HMO_VERSION = 'V173';   // atualizar a cada publicação no HMO (número da versão do artifact)
         let hmoDb = null, hmoCred = null, hmoState = 'init';
         const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
@@ -5029,7 +5029,7 @@ hmoDb = db;
             $('repClearBtn').classList.toggle('hidden', pv.value === 'all' && !su && !as);
         }
         function repToggle(k) { repOpen = (repOpen === k) ? null : k; renderReports(); }
-        const rsec = (k, t, h, note, extra, pre) => { const o = repOpen === k; return `<div class="bg-cardBg border border-gray-800 rounded-xl shadow-lg overflow-hidden"><div class="px-4 sm:px-6 py-3 ${o ? 'border-b border-gray-800' : ''} flex flex-wrap gap-2 justify-between items-center"><button type="button" onclick="repToggle('${k}')" aria-expanded="${o}" class="flex-1 min-w-0 text-left flex items-start gap-2"><span class="inline-block w-5 text-center font-mono text-gray-300 border border-gray-700 rounded shrink-0">${o ? '−' : '+'}</span><span><span class="block font-bold text-gray-200 text-xs sm:text-sm">${t}</span>${note ? `<span class="block text-[10px] sm:text-[11px] text-gray-500 mt-0.5 font-normal">${note}</span>` : ''}</span></button>${o ? (extra || '') : ''}</div>${pre || ''}${o ? `<div class="overflow-x-auto">${h}</div>` : ''}</div>`; };
+        const rsec = (k, t, h, note, extra, pre) => { const o = repOpen === k; return `<div id="rs-${k}" class="scroll-mt-4 bg-cardBg border border-gray-800 rounded-xl shadow-lg overflow-hidden"><div class="px-4 sm:px-6 py-3 ${o ? 'border-b border-gray-800' : ''} flex flex-wrap gap-2 justify-between items-center"><button type="button" onclick="repToggle('${k}')" aria-expanded="${o}" class="flex-1 min-w-0 text-left flex items-start gap-2"><span class="inline-block w-5 text-center font-mono text-gray-300 border border-gray-700 rounded shrink-0">${o ? '−' : '+'}</span><span><span class="block font-bold text-gray-200 text-xs sm:text-sm">${t}</span>${note ? `<span class="block text-[10px] sm:text-[11px] text-gray-500 mt-0.5 font-normal">${note}</span>` : ''}</span></button>${o ? (extra || '') : ''}</div>${pre || ''}${o ? `<div class="overflow-x-auto">${h}</div>` : ''}</div>`; };
         const rtable = (head, body) => `<table class="w-full text-left text-xs whitespace-nowrap"><thead><tr class="bg-gray-900/50 text-gray-400 border-b border-gray-800 uppercase tracking-wider">${head.map((h, i) => `<th class="py-2 px-3 ${i ? 'text-right' : ''}">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-gray-800 text-gray-300">${body}</tbody></table>`;
         const lbl = (t, w) => `<td class="py-2 px-3 ${w ? 'max-w-xs truncate' : ''}"${w ? ` data-tip="${esc(t)}"` : ''}>${esc(t)}</td>`;
         const nOps = s => `${s.n}${s.n < 30 ? ' ⚠' : ''}`;
@@ -5384,6 +5384,64 @@ hmoDb = db;
             return rsec('1', '2. Custos e imposto (DARF)', h, 'Estimativa. Vencimento no último dia útil do mês seguinte, sem considerar feriados.', btn, `<div class="mx-4 mt-1 mb-3 rounded-lg border border-amber-500/60 bg-amber-950/20 px-3 py-2.5 text-[11px] leading-relaxed text-gray-300"><p class="font-bold text-amber-300 mb-1">⚠ Valores estimados</p><p>O app não se integra à sua corretora, à B3 nem à Receita Federal: os valores vêm do que você lançou. O app calcula o imposto com base nas regras vigentes da Receita Federal (day trade: 20% sobre o ganho líquido, IRRF de 1% e DARF código 6015), mas isto é uma <b>estimativa</b> e não substitui a apuração oficial. Confira os valores e <b>consulte um Contador</b> antes de pagar.</p><p class="mt-1.5 text-gray-400">Fontes: <a class="underline text-blue-300 hover:text-blue-200" href="https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=67494&visao=original" target="_blank" rel="noopener">IN RFB nº 1.585/2015</a> · <a class="underline text-blue-300 hover:text-blue-200" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/bolsa-de-valores-1" target="_blank" rel="noopener">Receita Federal: Renda variável, Bolsa de Valores</a></p></div>`);
         }
 
+        /* ===== V173: visão geral em cards (um por item 2 a 10) ===== */
+        function repGo(k) { repOpen = k; renderReports(); requestAnimationFrame(() => { const e = $('rs-' + k); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }
+        function secOverview(ops, opsP, from, to) {
+            const ar = v => v >= 0 ? '▲' : '▼';
+            const cards = [];
+            const card = (k, t, v, cls, l1, l2, warn) => cards.push({ n: +k, h: `<button type="button" onclick="repGo('${k}')" class="relative text-left bg-darkBg border border-gray-800 hover:border-gray-600 rounded-lg p-3 pb-6 transition min-w-0"><span class="flex justify-between gap-2 text-[10px] text-gray-400 uppercase tracking-wider"><span>${t}</span><span class="normal-case tracking-normal text-gray-500 shrink-0">Abrir ›</span></span><span class="block mt-1 text-base sm:text-lg font-extrabold leading-tight break-words ${cls}">${v}</span><span class="block mt-1 text-[11px] text-gray-400">${l1}</span>${l2 ? `<span class="block text-[11px] text-gray-400 break-words">${l2}</span>` : ''}${warn ? '<span class="absolute right-2.5 bottom-1.5 text-[10px] text-amber-400">⚠ &lt;30 op.</span>' : ''}</button>` });
+            const TXT = 'text-gray-100';
+            // 2. Custos e imposto (todo o histórico, como o próprio item)
+            try {
+                const months = taxEngine(rows, notes, darfPaid, todayLocalISO()).filter(x => x.days || x.Lin || x.Cin || x.Ain).reverse();
+                const withCosts = months.reduce((t, x) => t + x.costDays, 0), costs = months.reduce((t, x) => t + x.costs, 0), m0 = months[0];
+                card('1', '2 · Custos e imposto', withCosts ? '− R$ ' + brl(costs) : '—', withCosts ? 'gl-neg' : TXT, withCosts ? 'custos informados (todo o histórico)' : 'nenhum custo informado', m0 ? `DARF de ${m0.ym.slice(5)}/${m0.ym.slice(0, 4)}: R$ ${brl(m0.darf)}` : 'Sem apuração ainda', false);
+            } catch (e) { card('1', '2 · Custos e imposto', '—', TXT, 'abra o item para ver', '', false); }
+            if (ops.length) {
+                // 3. Setup
+                const g = [...group(ops, r => r.setup)].map(([k, l]) => ({ k, s: stats(l) })).sort((a, b) => b.s.net - a.s.net), best = g[0], worst = g.length > 1 ? g[g.length - 1] : null;
+                card('2', '3 · Desempenho por setup', `${ar(best.s.net)} ${esc(setupLbl(best.k))}`, mcls(best.s.net), `${money(best.s.net)} · ${best.s.n} op.`, worst ? `pior: ${ar(worst.s.net)} ${esc(setupLbl(worst.k))} ${money(worst.s.net)}` : '', best.s.n < 30);
+                // 4. Risco
+                const st = stats(ops);
+                card('3', '4 · Métricas de risco', st.dd > 0 ? '− R$ ' + brl(st.dd) : 'R$ 0,00', st.dd > 0 ? 'gl-neg' : TXT, 'drawdown máximo', `Profit factor ${fx(st.pf)} · Payoff ${fx(st.payoff)}`, st.n < 30);
+                // 5. Dentro x fora
+                const fora = ops.filter(r => setupKind(r.setup) === 'fora'), sf = stats(fora);
+                card('4', '5 · Dentro x fora do setup', pct(fora.length / ops.length * 100), TXT, 'das operações fora do setup', fora.length ? `Fora do setup: ${ar(sf.net)} ${money(sf.net)}` : 'Nenhuma operação fora do setup', fora.length > 0 && fora.length < 30);
+                // 6. Mês mais recente x anterior
+                const mg = group(ops, r => isoOf(r.date).slice(0, 7)), mk = [...mg.keys()].sort(), lk = mk[mk.length - 1];
+                const [ly, lm] = lk.split('-').map(Number), pk = lm === 1 ? `${ly - 1}-12` : `${ly}-${pad2(lm - 1)}`;
+                const sl = stats(mg.get(lk)), sp = mg.has(pk) ? stats(mg.get(pk)) : null;
+                card('5', '6 · Resumo mensal e semanal', `${ar(sl.net)} ${money(sl.net)}`, mcls(sl.net), `mês mais recente (${pad2(lm)}/${ly})`, sp ? `Mês anterior: ${ar(sp.net)} ${money(sp.net)}` : 'Mês anterior: sem operações', sl.n < 30);
+                // 7. Horário
+                const slot = r => { const [h, m] = String(r.timeIn).split(':').map(Number); return `${pad2(h)}:${m < 30 ? '00' : '30'}`; };
+                const tg = [...group(ops, slot)].map(([k, l]) => ({ k, s: stats(l) })).sort((a, b) => b.s.net - a.s.net)[0];
+                card('6', '7 · Por horário de entrada', `${tg.k}–${tg.k.slice(0, 2)}:${tg.k.endsWith('00') ? '29' : '59'}`, TXT, 'melhor faixa de entrada', `${ar(tg.s.net)} ${money(tg.s.net)} em ${tg.s.n} operação(ões)`, tg.s.n < 30);
+                // 8. Dia da semana + compra/venda
+                const DN = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+                const wg = [...group(ops, r => new Date(isoOf(r.date) + 'T12:00:00').getDay())].map(([d, l]) => ({ d, s: stats(l) })).sort((a, b) => b.s.net - a.s.net)[0];
+                const sc = ops.filter(r => r.side === 'C'), sv = ops.filter(r => r.side === 'V'), cv = [];
+                if (sc.length) cv.push(`Compra ${ar(stats(sc).net)} ${money(stats(sc).net)}`);
+                if (sv.length) cv.push(`Venda ${ar(stats(sv).net)} ${money(stats(sv).net)}`);
+                card('7', '8 · Dia, ativo e compra/venda', DN[wg.d], TXT, 'melhor dia da semana', cv.length ? cv.join(' · ') : 'Compra/venda não informados', wg.s.n < 30);
+                // 10. Calendário (dias do período filtrado)
+                const dg = [...group(ops, r => r.date)].map(([d, l]) => ({ d, net: l.reduce((t, r) => t + num(r.result), 0) })), bd = dg.slice().sort((a, b) => b.net - a.net)[0];
+                card('9', '10 · Calendário de resultados', `${dg.filter(x => x.net > 0).length} ▲ · ${dg.filter(x => x.net < 0).length} ▼`, TXT, 'dias positivos x negativos', `Melhor dia: ${esc(bd.d.slice(0, 5))} ${ar(bd.net)} ${money(bd.net)}`, false);
+            }
+            // 9. Financeiro
+            {
+                const fl = flows.filter(f => { const i = isoOf(f.date); return i >= from && i <= to; });
+                const keys = [...new Set([...fl.map(f => isoOf(f.date).slice(0, 7)), ...opsP.map(r => isoOf(r.date).slice(0, 7))])].sort().reverse();
+                let v = '—', cls = TXT, l2 = '';
+                if (keys.length) {
+                    const profit = opsP.reduce((t, r) => t + num(r.result), 0), inv = ledger(flows.filter(f => isoOf(f.date).slice(0, 7) <= keys[0])).inv;
+                    if (inv > 0) { const rent = profit / inv * 100; v = `${rent >= 0 ? '▲ ' : '▼ − '}${pct(Math.abs(rent))}`; cls = mcls(rent); }
+                    l2 = `Capital atual hoje: ${esc($('metricCapital').innerText)}`;
+                }
+                card('8', '9 · Financeiro e rentabilidade', v, cls, 'sobre o capital investido (período)', l2, false);
+            }
+            return `<div class="bg-cardBg border border-gray-800 rounded-xl shadow-lg p-4 sm:p-6"><h3 class="font-bold text-gray-200 text-xs sm:text-sm">Visão geral do período filtrado</h3><p class="text-[10px] sm:text-[11px] text-gray-500 mt-0.5 mb-3">Clique em um card para abrir o item completo. ⚠ = menos de 30 operações.</p><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${cards.sort((a, b) => a.n - b.n).map(c => c.h).join('')}</div></div>`;
+        }
+
         function renderReports() {
             fillSel('repSetup', [...new Set(rows.map(r => r.setup))].sort());
             fillSel('repAsset', [...new Set(rows.map(r => r.asset))].sort());
@@ -5395,7 +5453,7 @@ hmoDb = db;
             else h += '<p class="bg-cardBg border border-gray-800 rounded-xl p-6 text-center text-xs text-gray-500">Nenhuma operação encontrada.</p>';
             $('repViewBtn').textContent = repShowData ? '🙈 Ocultar dados' : '👁 Ver dados filtrados';
             $('repDataBox').innerHTML = secData();
-            $('repBody').innerHTML = secTax() + h + secFinance(opsP, from, to) + secCalendar();
+            $('repBody').innerHTML = secOverview(ops, opsP, from, to) + secTax() + h + secFinance(opsP, from, to) + secCalendar();
         }
 
         async function saveText(name, data, mime) {
@@ -5957,7 +6015,7 @@ hmoDb = db;
                         <p class="mt-1.5 text-[10px] text-gray-400">Links oficiais do governo. O My Trade Dash não emite guia nem substitui esses sistemas.</p></div>`
                     + panel('card DARF e alerta importante no sino.'),
                     b: B('data-act="darf"', '📄 Abrir Custos e imposto') + B('data-next', 'Continuar', P) },
-                8: { t: 'Relatórios', h: () => lead('Em <b class="text-gray-200">Relatórios</b> você filtra por período, setup e ativo e vê: custos e imposto, desempenho por setup, métricas de risco, dentro × fora do setup, resumo mensal e semanal, por horário, por dia da semana, fluxo financeiro e calendário de resultados. Dá para exportar em PDF, Word, Excel ou CSV.'),
+                8: { t: 'Relatórios', h: () => lead('Em <b class="text-gray-200">Relatórios</b> você filtra por período, setup e ativo. No topo há uma <b class="text-gray-200">visão geral em cards</b> com o principal número de cada item (clique no card para abrir o item completo). Os itens trazem: custos e imposto, desempenho por setup, métricas de risco, dentro × fora do setup, resumo mensal e semanal, por horário, por dia da semana, fluxo financeiro e calendário de resultados. Dá para exportar em PDF, Word, Excel ou CSV.'),
                     b: B('data-act="rep"', '📊 Abrir Relatórios') + B('data-next', 'Continuar', P) },
                 9: { t: 'Mês atual × mês anterior', h: () => lead('Abaixo da Visão Geral, o bloco compara o mês atual (até hoje) com o mês anterior fechado: <b class="text-gray-200">Gain</b>, <b class="text-gray-200">Loss</b> e a <b class="text-gray-200">DARF</b> estimada. Use ◀ ▶ para ver outros meses e Hoje para voltar. Em Loss e DARF, a seta para baixo é melhora.'),
                     b: B('data-act="mc"', '📆 Ver o bloco') + B('data-next', 'Continuar', P) },
