@@ -733,7 +733,7 @@
         const BANKS_TOP = ['Nubank', 'Itaú', 'Bradesco', 'Banco do Brasil', 'Caixa Econômica Federal', 'Santander', 'Banco Inter', 'C6 Bank', 'XP Investimentos', 'BTG Pactual'];
         // Ambiente HMO: as credenciais de teste ficam guardadas (somente como hash) no banco do próprio HMO, em config/hmo.
         // Nenhuma senha fica escrita no código.
-        const HMO_VERSION = 'V179';   // atualizar a cada publicação no HMO (número da versão do artifact)
+        const HMO_VERSION = 'V180';   // atualizar a cada publicação no HMO (número da versão do artifact)
         let hmoDb = null, hmoCred = null, hmoState = 'init';
         const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
@@ -1881,10 +1881,18 @@ hmoDb = db;
             const viewByMonth = view.map((r, i) => ({ r, i, k: monthKey(r.date), d: isoOf(r.date) })).sort((x, y) => x.k < y.k ? 1 : x.k > y.k ? -1 : x.d < y.d ? 1 : x.d > y.d ? -1 : x.i - y.i).map(o => o.r);
             const daySum = {};
             view.forEach(r => { const d = daySum[r.date] || (daySum[r.date] = { n: 0, sum: 0 }); d.n++; d.sum = Math.round((d.sum + r.result) * 100) / 100; });
+            // V180: resumo por mês (só operações, já líquidas de custos; depósitos/saques não entram)
+            const monthStat = {};
+            view.forEach((r, i) => {
+                const k = monthKey(r.date), d = isoOf(r.date), st = monthStat[k] || (monthStat[k] = { g: 0, l: 0, pts: 0, res: 0, accum: 0, lastD: '', lastI: -1 });
+                if (r.type === 'Gain') st.g++; else st.l++;
+                st.pts += Number(r.points) || 0; st.res = Math.round((st.res + r.result) * 100) / 100;
+                if (d > st.lastD || (d === st.lastD && i > st.lastI)) { st.lastD = d; st.lastI = i; st.accum = r.accum; }
+            });
             let lastMk = null, lastDay = null;
             viewByMonth.forEach(row => {
                 const mk = monthKey(row.date);
-                if (mk !== lastMk) { lastMk = mk; lastDay = null; tbody.appendChild(monthRow('ops', mk, opsCount[mk], expandedOps === mk)); }
+                if (mk !== lastMk) { lastMk = mk; lastDay = null; tbody.appendChild(monthRow('ops', mk, opsCount[mk], expandedOps === mk, monthStat[mk])); }
                 if (mk !== expandedOps) return;
                 if (row.date !== lastDay) { lastDay = row.date; tbody.appendChild(dayNoteRow(row.date, daySum[row.date])); }
                 const isGain = row.result >= 0;
@@ -4684,12 +4692,30 @@ hmoDb = db;
         // Mês atual sempre abre expandido (se tiver lançamentos); na virada do mês, o novo mês assume.
         function checkMonthRollover() { const c = curMonthKey(); if (lastCurMonth !== undefined && lastCurMonth !== c) { expandedOps = undefined; expandedFlow = undefined; } lastCurMonth = c; }
         function monthKey(d) { const [dd, mm, yy] = String(d).split('/'); return `${yy}-${mm}`; }
-        function monthRow(kind, key, n, open) {
+        function monthRow(kind, key, n, open, st) {
             const [y, m] = key.split('-');
             const noun = kind === 'ops' ? (n === 1 ? 'operação' : 'operações') : (n === 1 ? 'movimentação' : 'movimentações');
             const tr = document.createElement('tr');
             tr.className = 'bg-gray-900/60 hover:bg-cardHover transition';
-            tr.innerHTML = `<td colspan="${kind === 'ops' ? 12 : 6}" class="p-0"><button type="button" data-act="month" data-month="${key}" aria-expanded="${open}" class="w-full text-left px-4 py-3 text-xs font-semibold text-gray-200 flex items-center gap-2"><span class="inline-block w-4 text-center font-mono">${open ? '−' : '+'}</span>${m}/${y} – ${n} ${noun}</button></td>`;
+            const sign = `<span class="inline-block w-4 text-center font-mono">${open ? '−' : '+'}</span>`;
+            if (kind !== 'ops' || !st) {
+                tr.innerHTML = `<td colspan="${kind === 'ops' ? 13 : 6}" class="p-0"><button type="button" data-act="month" data-month="${key}" aria-expanded="${open}" class="w-full text-left px-4 py-3 text-xs font-semibold text-gray-200 flex items-center gap-2">${sign}${m}/${y} – ${n} ${noun}</button></td>`;
+                return tr;
+            }
+            // V180: resumo do mês na própria linha (Gain/Loss, taxa de acerto, pontos, resultado líquido e saldo ao fim do mês)
+            const cls = v => v >= 0 ? 'gl-pos' : 'gl-neg';
+            const money = v => (v >= 0 ? '▲ +R$ ' : '▼ −R$ ') + brl(Math.abs(v));
+            const pts = st.pts, ptsTxt = (pts >= 0 ? '▲ +' : '▼ −') + Math.abs(pts).toLocaleString('pt-BR') + ' pts';
+            const gl = `${st.g} Gain / ${st.l} Loss (${Math.round(st.g * 100 / n)}%)`;
+            const andamento = key === curMonthKey() ? '<span class="ml-2 text-[10px] font-normal text-gray-400 border border-gray-600 rounded-full px-2 py-0.5">em andamento</span>' : '';
+            const btn = (inner, c) => `<button type="button" data-act="month" data-month="${key}" aria-expanded="${open}" class="w-full ${c}">${inner}</button>`;
+            tr.innerHTML =
+                `<td colspan="9" class="p-0 hidden sm:table-cell">${btn(`${sign}<span class="font-semibold text-gray-200">${m}/${y} – ${n} ${noun}</span><span class="font-normal text-gray-400"> · ${gl}</span>${andamento}`, 'text-left px-4 py-3 text-xs flex items-center gap-1')}</td>` +
+                `<td class="p-0 text-right hidden sm:table-cell">${btn(`<span class="font-mono font-bold ${cls(pts)}">${ptsTxt}</span>`, 'text-right px-2 py-3 text-xs')}</td>` +
+                `<td class="p-0 text-right hidden sm:table-cell">${btn(`<span class="font-mono font-bold ${cls(st.res)}">${money(st.res)}</span>`, 'text-right px-2 py-3 text-xs')}</td>` +
+                `<td class="p-0 text-right hidden sm:table-cell">${btn(`<span class="font-mono font-semibold ${cls(st.accum)}">R$ ${brl(st.accum)}</span>`, 'text-right px-2 py-3 text-xs')}</td>` +
+                `<td class="p-0 hidden sm:table-cell"></td>` +
+                `<td colspan="13" class="p-0 sm:hidden"><div style="position:sticky;left:0;width:calc(100vw - 34px)">${btn(`<span class="flex items-center justify-between gap-2 px-3 py-3 text-xs"><span class="min-w-0"><span class="font-semibold text-gray-200">${sign}${m}/${y} – ${n} ${n === 1 ? 'op.' : 'op.'}</span>${andamento}<span class="block text-[11px] text-gray-400 pl-4">${gl}</span></span><span class="font-mono font-bold whitespace-nowrap ${cls(st.res)}">${money(st.res)}</span></span>`, 'text-left')}</div></td>`;
             return tr;
         }
         // Linha do dia no Diário: mostra a nota do dia ligada (pela data) ou avisa que falta lançar
@@ -6057,7 +6083,7 @@ hmoDb = db;
                 4: { t: 'Capital atual', h: () => lead('<b class="text-gray-200">Capital atual</b> é o saldo na sua corretora: o capital investido mais o lucro (ou menos o prejuízo) líquido das operações. O <b class="text-gray-200">Valor investido</b> é o que você aportou e ainda está lá. O Capital atual muda a cada operação lançada.')
                         + `<div class="mt-3 rounded-lg border border-gray-700 bg-gray-800/40 px-3 py-2 text-xs space-y-1"><p>Capital investido hoje: <b class="text-gray-100">${esc(g('metricInvested'))}</b></p><p>Capital atual hoje: <b class="text-gray-100">${esc(g('metricCapital'))}</b></p></div>` + panel('Capital Atual e a curva Capital Curve (Evolução Patrimonial). Na curva, escolha um mês no seletor para ver só aquele período.'),
                     b: B('data-next', 'Continuar', P) },
-                5: { t: 'Suas operações', h: () => lead('Cada operação vai em <b class="text-gray-200">📈 Nova operação</b> (ou no ⚡ Atalhos): data, horários (a <b class=\"text-gray-200\">entrada já vem com a hora do seu computador</b>; preencha a saída ao encerrar), ativo, <b class=\"text-gray-200\">compra ou venda</b> (obrigatório nas operações novas), contratos, setup (obrigatório), tipo (Gain ou Loss), pontos e <b class=\"text-gray-200\">resultado bruto</b> em R$. Se quiser, informe também os <b class=\"text-gray-200\">custos da corretora</b>: o app calcula o <b class=\"text-gray-200\">líquido</b>, que alimenta o Capital atual e os relatórios (o Gain/Loss segue o bruto). No histórico, abra o mês para ver, editar ou excluir cada linha.') + panel('Total Net Profit, Capital Atual, Gain/Loss, Win Rate, Best Setup, Capital Curve e o bloco Mês atual × mês anterior.'),
+                5: { t: 'Suas operações', h: () => lead('Cada operação vai em <b class="text-gray-200">📈 Nova operação</b> (ou no ⚡ Atalhos): data, horários (a <b class=\"text-gray-200\">entrada já vem com a hora do seu computador</b>; preencha a saída ao encerrar), ativo, <b class=\"text-gray-200\">compra ou venda</b> (obrigatório nas operações novas), contratos, setup (obrigatório), tipo (Gain ou Loss), pontos e <b class=\"text-gray-200\">resultado bruto</b> em R$. Se quiser, informe também os <b class=\"text-gray-200\">custos da corretora</b>: o app calcula o <b class=\"text-gray-200\">líquido</b>, que alimenta o Capital atual e os relatórios (o Gain/Loss segue o bruto). No histórico, a linha de cada mês já mostra o resumo (Gain/Loss, taxa de acerto, pontos, resultado líquido e saldo no fim do mês); abra o mês para ver, editar ou excluir cada linha.') + panel('Total Net Profit, Capital Atual, Gain/Loss, Win Rate, Best Setup, Capital Curve e o bloco Mês atual × mês anterior.'),
                     b: B('data-act="op"', '📈 Lançar minha primeira operação') + B('data-next', 'Continuar', P) },
                 6: { t: 'Notas do dia', h: () => lead('A <b class="text-gray-200">nota do dia</b> segue a nota de corretagem: você informa o <b class="text-gray-200">Ajuste de day trade</b> (ganho ou perda) e o <b class="text-gray-200">Total das despesas</b> (a 🧮 Somar taxas da nota ajuda a somar), e o app calcula o <b class="text-gray-200">Líquido da nota</b> e o IRRF (1% do líquido nos dias de ganho). Com ela o DARF fica exato; sem ela, o app estima a partir das operações. Fica no botão <b class="text-gray-200">🧾 Nota do dia</b>, no cabeçalho (e no ⚡ Atalhos).') + panel('o card DARF do bloco do mês e os alertas de vencimento.'),
                     b: B('data-act="note"', '🧾 Lançar nota do dia') + B('data-next', 'Continuar', P) },
