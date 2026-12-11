@@ -733,7 +733,7 @@
         const BANKS_TOP = ['Nubank', 'Itaú', 'Bradesco', 'Banco do Brasil', 'Caixa Econômica Federal', 'Santander', 'Banco Inter', 'C6 Bank', 'XP Investimentos', 'BTG Pactual'];
         // Ambiente HMO: as credenciais de teste ficam guardadas (somente como hash) no banco do próprio HMO, em config/hmo.
         // Nenhuma senha fica escrita no código.
-        const HMO_VERSION = 'V180';   // atualizar a cada publicação no HMO (número da versão do artifact)
+        const HMO_VERSION = 'V181';   // atualizar a cada publicação no HMO (número da versão do artifact)
         let hmoDb = null, hmoCred = null, hmoState = 'init';
         const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
@@ -1889,9 +1889,11 @@ hmoDb = db;
                 st.pts += Number(r.points) || 0; st.res = Math.round((st.res + r.result) * 100) / 100;
                 if (d > st.lastD || (d === st.lastD && i > st.lastI)) { st.lastD = d; st.lastI = i; st.accum = r.accum; }
             });
+            const winO = monthWindow(opKeys, olderOps, expandedOps);
             let lastMk = null, lastDay = null;
             viewByMonth.forEach(row => {
                 const mk = monthKey(row.date);
+                if (winO.set && !winO.set.has(mk)) return;
                 if (mk !== lastMk) { lastMk = mk; lastDay = null; tbody.appendChild(monthRow('ops', mk, opsCount[mk], expandedOps === mk, monthStat[mk])); }
                 if (mk !== expandedOps) return;
                 if (row.date !== lastDay) { lastDay = row.date; tbody.appendChild(dayNoteRow(row.date, daySum[row.date])); }
@@ -1926,6 +1928,7 @@ hmoDb = db;
                 `;
                 tbody.appendChild(tr);
             });
+            if (winO.many) tbody.appendChild(olderRow('ops', winO, 13));
 
             renderFinance(view, accum);
         }
@@ -1935,6 +1938,7 @@ hmoDb = db;
             if (!btn) return;
             const act = btn.dataset.act;
             if (act === 'month') { toggleMonth('ops', btn.dataset.month); return; }
+            if (act === 'older') { olderOps = !olderOps; processAndRender(); return; }
             if (act === 'note') { const dt = btn.dataset.date, n = notes.find(x => x.date === dt); if (n) openNoteModal(n.id); else openNoteModal(undefined, isoOf(dt)); return; }
             if (act === 'edit') { pendingDeleteId = null; openModal(btn.dataset.id); }
             else if (act === 'ask') { pendingDeleteId = btn.dataset.id; processAndRender(); }
@@ -2608,7 +2612,7 @@ hmoDb = db;
                 <div id="adExc" class="hidden flex flex-col min-h-0 flex-1"><div class="px-4 pt-3"><input type="search" data-q="exc" placeholder="🔎 Pesquisar por nome, telefone ou e-mail" autocomplete="off" class="w-full bg-darkBg border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200"></div><div class="flex flex-wrap gap-2 px-4 pt-3" id="exTabs"></div><div id="exBody" class="p-4 space-y-3 overflow-y-auto"></div><p class="px-4 pb-3 text-[11px] text-gray-400">Desativar bloqueia o acesso no banco, mas mantém o login e os dados por ${EXC_DAYS} dias. Em qualquer momento, dentro ou fora da carência, o admin master pode usar 🗑 Excluir usuário (definitivo): apaga o login e os dados de uma vez.</p></div>
                 <div id="adRec" class="hidden flex flex-col min-h-0 flex-1"><div class="flex flex-wrap gap-2 px-4 pt-3" id="rcTabs"></div><div id="rcAdBody" class="p-4 space-y-3 overflow-y-auto"></div><p class="px-4 pb-3 text-[11px] text-gray-400">Uma conversa por pessoa, não mensagens soltas. As não respondidas ficam em cima. Recado é dado pessoal: entra no 📄 Dados desta pessoa e é apagado junto com a conta.</p></div>
                 <div id="adColab" class="hidden flex flex-col min-h-0 flex-1"><div id="clBody" class="p-4 space-y-3 overflow-y-auto"></div><p class="px-4 pb-3 text-[11px] text-gray-400">Os admins entram automático e não têm Remover: tirar do canal seria deixar de ser admin, e isso se faz em 🛡 Admins. Só colaboradores cadastrados aqui podem ser removidos.</p></div>
-                <div id="adDesp" class="hidden flex flex-col min-h-0 flex-1 overflow-y-auto"><p class="px-4 pt-3 text-[11px] text-gray-400">Cadastre os custos de manter o My Trade Dash no ar. O app compara com as contribuições confirmadas do mês — isto não aparece para os usuários, só para os admins.</p><div id="dpNav" class="flex items-center gap-2 px-4 pt-2 text-xs"></div><div id="dpCards" class="grid grid-cols-1 sm:grid-cols-2 gap-2 px-4 pt-3"></div><div id="dpForm" class="px-4 pt-3 flex flex-wrap items-end gap-2 text-xs"></div><div id="dpBody" class="p-4 space-y-2"></div></div></div>`;
+                <div id="adDesp" class="hidden flex flex-col min-h-0 flex-1 overflow-y-auto"><p class="px-4 pt-3 text-[11px] text-gray-400">Cadastre os custos de manter o My Trade Dash no ar. O app compara com as contribuições confirmadas do mês — isto não aparece para os usuários, só para os admins.</p><div id="dpNav" class="flex items-center gap-2 px-4 pt-2 text-xs"></div><div id="dpCards" class="grid grid-cols-1 sm:grid-cols-2 gap-2 px-4 pt-3"></div><div id="dpForm" class="px-4 pt-3 flex flex-wrap items-end gap-2 text-xs"></div><div id="dpBody" class="p-4 space-y-2"></div></div><div id="adVer" class="hidden flex flex-col min-h-0 flex-1 overflow-y-auto"><div class="p-4 space-y-3"><div><p class="text-sm font-bold text-gray-100">📜 Versões em PROD <span id="vrCur" class="ml-1 text-[11px] font-normal text-gray-400"></span></p></div><div class="flex flex-wrap gap-2" id="vrTabs"></div><p id="vrHelp" class="text-[11px] text-gray-400"></p><input type="search" id="vrQ" placeholder="Buscar por palavra (ex.: relatórios)" autocomplete="off" class="w-full bg-darkBg border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200"><div id="vrBody" class="rounded-lg border border-gray-700 divide-y divide-gray-700 overflow-hidden"></div></div></div></div>`;
             document.body.appendChild(ov);
             const close = () => { ov.remove(); invRefreshBadge(false); };
             let sec = 'inv', adQ = { apo: '', exc: '', pwd: '', cor: '' }, coList = null, coF = 'novo', uFil = false, uList = { ativos: null, excl: null }, uq = '', exList = null, exF = 'novo', exArm = null, pwList = null, pwF = 'novo', doList = null, doF = 'nova', apoMonth = null, rcF = 'abertas', rcOpenEmail = null, clList = null, clArm = null, dpList = null, dpMonth = null;
@@ -2622,9 +2626,10 @@ hmoDb = db;
                     tabs.push(['rec', '💬 Recados' + (nAb ? ' (' + nAb + ')' : '')]);
                     tabs.push(['colab', '👥 Colaboradores']);
                     tabs.push(['desp', '💰 Despesas']);
+                    tabs.push(['ver', '📜 Versões em PROD']);
                 }
                 // ordem alfabética pelo nome da aba (sem contar o emoji), exceto Relatórios, que fica sempre fixo por último
-                const ABC_ORDER = ['apo', 'colab', 'cor', 'desp', 'inv', 'exc', 'pwd', 'rec', 'ativos', 'excl'];
+                const ABC_ORDER = ['apo', 'colab', 'cor', 'desp', 'inv', 'exc', 'pwd', 'rec', 'ativos', 'excl', 'ver'];
                 tabs.sort((a, b) => ABC_ORDER.indexOf(a[0]) - ABC_ORDER.indexOf(b[0]));
                 if (invIsMaster()) tabs.push(['rel', '📑 Relatórios']);
                 adTabs.innerHTML = tabs
@@ -3136,6 +3141,41 @@ hmoDb = db;
                     catch (e) { showToast('Não foi possível cadastrar: ' + ((e && e.message) || e), 'err'); }
                 };
             };
+            /* V181: 📜 Versões em PROD */
+            const vrTabs = ov.querySelector('#vrTabs'), vrBody = ov.querySelector('#vrBody'), vrQ = ov.querySelector('#vrQ'), vrCur = ov.querySelector('#vrCur'), vrHelp = ov.querySelector('#vrHelp');
+            let vrL = null, vrT = null, vrKind = 'impl', vrOpen = null, vrErr = '';
+            const vrD = d => { if (!d) return '—'; const [y, m, dd] = String(d).slice(0, 10).split('-'); return dd ? `${dd}/${m}/${y}` : String(d); };
+            const drawVer = () => {
+                const nI = vrL ? vrL.length : 0, nT = vrT ? vrT.length : 0;
+                const last = vrL && vrL.length ? vrL.slice().sort((a, b) => verNum(b.versao) - verNum(a.versao))[0] : null;
+                vrCur.textContent = last ? `Versão atual em produção: ${last.versao} · ${nI} registro${nI === 1 ? '' : 's'}` : '';
+                vrTabs.innerHTML = [['impl', `Implantações (${nI})`], ['termos', `Termos e Privacidade (${nT})`]].map(([k, t]) => `<button type="button" data-vk="${k}" class="px-3 py-1 rounded-full text-xs font-semibold border ${vrKind === k ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-600 text-gray-200'}">${t}</button>`).join('');
+                vrHelp.textContent = vrKind === 'impl' ? 'Cada implantação acrescenta uma linha. Toque numa versão para ver o código do commit, o que foi implementado e o que testar.' : 'Cada mudança nos Termos de uso ou na Política de Privacidade acrescenta uma linha. Toque numa versão para ver o que mudou e como o usuário foi avisado.';
+                if (vrErr) { vrBody.innerHTML = `<p class="p-4 text-xs text-red-400">Não foi possível carregar: ${esc(vrErr)}. Rode o SQL de estrutura (tabelas de versões) no Supabase.</p>`; return; }
+                const list = vrKind === 'impl' ? vrL : vrT;
+                if (!list) { vrBody.innerHTML = '<p class="p-4 text-xs text-gray-400 text-center">Carregando…</p>'; return; }
+                const q = vrQ.value.trim().toLowerCase();
+                const rows = list.slice().sort((a, b) => vrKind === 'impl' ? verNum(b.versao) - verNum(a.versao) : (String(b.data) < String(a.data) ? -1 : String(b.data) > String(a.data) ? 1 : String(b.versao).localeCompare(String(a.versao))))
+                    .filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
+                if (!rows.length) { vrBody.innerHTML = `<p class="p-4 text-xs text-gray-400 text-center">${list.length ? 'Nada encontrado para essa busca.' : (vrKind === 'impl' ? 'Nenhuma implantação registrada ainda.' : 'Nenhuma mudança registrada ainda. A próxima mudança nos Termos ou na Política aparece aqui, com o que mudou e como o usuário foi avisado.')}</p>`; return; }
+                const curId = last && last.id;
+                const curT = vrKind === 'termos' ? rows[0] : null;
+                vrBody.innerHTML = rows.map(r => {
+                    const open = vrOpen === (vrKind + r.id), pre = t => `<p class="mt-1.5 whitespace-pre-line"><b class="text-gray-100">${t[0]}</b> ${esc(t[1] || '—')}</p>`;
+                    const head = vrKind === 'impl'
+                        ? `<b class="text-sm text-gray-100">${esc(r.versao)} · ${vrD(r.data)}</b>${r.id === curId ? '<span class="ml-2 text-[10px] font-semibold border border-amber-500 text-amber-200 rounded-full px-2 py-0.5">atual</span>' : ''}`
+                        : `<b class="text-sm text-gray-100">Versão ${esc(r.versao)} · ${vrD(r.data)}</b>${curT && r.id === curT.id ? '<span class="ml-2 text-[10px] font-semibold border border-amber-500 text-amber-200 rounded-full px-2 py-0.5">atual</span>' : ''}${(r.tipos || []).map(t => `<span class="ml-1 text-[10px] border border-gray-500 text-gray-300 rounded-full px-2 py-0.5">${t === 'termos' ? 'Termos de uso' : 'Privacidade'}</span>`).join('')}${r.exemplo ? '<span class="ml-1 text-[10px] border border-gray-500 text-gray-400 rounded-full px-2 py-0.5">exemplo (só HMO)</span>' : ''}`;
+                    const sum = vrKind === 'impl' ? r.implementado : r.resumo;
+                    const det = vrKind === 'impl'
+                        ? pre(['GitHub:', r.github]) + pre(['Supabase:', r.supabase]) + pre(['O que foi implementado:', r.implementado]) + pre(['O que testar:', r.testar])
+                        : pre(['Resumo:', r.resumo]) + pre(['O que mudou:', r.mudou]) + pre(['Como foi avisado:', r.aviso]) + pre(['Veio com:', r.veio_com]) + pre(['Onde está no app:', r.onde]);
+                    return `<div class="${open ? 'bg-gray-800/60' : ''}"><button type="button" data-vo="${esc(vrKind + r.id)}" class="w-full text-left px-3 py-3 text-xs text-gray-300"><span class="block">${head}</span>${open ? '' : `<span class="block mt-1 text-gray-400 truncate">${esc(sum || '')}</span>`}</button>${open ? `<div class="px-3 pb-3 text-xs text-gray-300">${det}<button type="button" data-vo="${esc(vrKind + r.id)}" class="mt-2 text-blue-400 font-semibold">▲ Fechar</button></div>` : ''}</div>`;
+                }).join('');
+            };
+            const loadVer = async () => { try { vrErr = ''; [vrL, vrT] = await Promise.all([verList('impl'), verList('termos')]); } catch (e) { vrErr = (e && e.message) || String(e); vrL = vrL || []; vrT = vrT || []; } drawVer(); };
+            vrTabs.addEventListener('click', e => { const b = e.target.closest('[data-vk]'); if (b) { vrKind = b.dataset.vk; vrOpen = null; drawVer(); } });
+            vrBody.addEventListener('click', e => { const b = e.target.closest('[data-vo]'); if (b) { vrOpen = vrOpen === b.dataset.vo ? null : b.dataset.vo; drawVer(); } });
+            vrQ.addEventListener('input', drawVer);
             const loadDesp = async () => { try { dpList = await despList(); if (!doList) doList = await donList(); } catch (e) { dpList = []; } drawDesp(); };
             dpNav.addEventListener('click', e => {
                 const b = e.target.closest('[data-dpn]'); if (!b || b.disabled) return;
@@ -3160,7 +3200,7 @@ hmoDb = db;
 
             const setSec = k => {
                 sec = k; adInv.classList.toggle('hidden', k !== 'inv'); adUsers.classList.toggle('hidden', k !== 'ativos' && k !== 'excl'); adExc.classList.toggle('hidden', k !== 'exc'); adPwd.classList.toggle('hidden', k !== 'pwd'); ov.querySelector('#adCor').classList.toggle('hidden', k !== 'cor'); adApo.classList.toggle('hidden', k !== 'apo'); adRel.classList.toggle('hidden', k !== 'rel');
-                ov.querySelector('#adRec').classList.toggle('hidden', k !== 'rec'); ov.querySelector('#adColab').classList.toggle('hidden', k !== 'colab'); ov.querySelector('#adDesp').classList.toggle('hidden', k !== 'desp');
+                ov.querySelector('#adRec').classList.toggle('hidden', k !== 'rec'); ov.querySelector('#adColab').classList.toggle('hidden', k !== 'colab'); ov.querySelector('#adDesp').classList.toggle('hidden', k !== 'desp'); ov.querySelector('#adVer').classList.toggle('hidden', k !== 'ver');
                 ov.querySelector('#ivMode').classList.toggle('hidden', k !== 'inv');
                 drawSecTabs();
                 if (k === 'rel') drawRel(); else if (k === 'exc') drawExc(); else if (k === 'apo') { drawDon(); if (!doList) loadDon(); } else if (k === 'pwd') { drawPwd(); if (!pwList) loadPwd(); }
@@ -3168,6 +3208,7 @@ hmoDb = db;
                 else if (k === 'rec') { rcOpenEmail = null; drawRec(); if (!recAdminList) loadRec(); }
                 else if (k === 'colab') { drawColab(); if (!clList) loadColab(); }
                 else if (k === 'desp') { drawDesp(); if (!dpList) loadDesp(); }
+                else if (k === 'ver') { drawVer(); if (!vrL) loadVer(); }
                 else if (k !== 'inv') { drawUsers(); if (!uList[k]) loadUsers(k); }
             };
             adTabs.addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) setSec(b.dataset.sec); });
@@ -3675,6 +3716,32 @@ hmoDb = db;
         async function despRemove(r) {
             if (MODE === 'claude') { await hmoDb.collection('despesas').doc(r.id).delete(); return; }
             const { error } = await sb.from('tb_despesas').delete().eq('id', r.id); if (error) throw error;
+        }
+        /* ---- V181: 📜 Versões em PROD (só admin master): implantações e histórico de Termos e Privacidade ---- */
+        const VER_SEED = [
+            { versao: 'V181', data: '2026-12-11', github: 'Commit a ser informado · arquivo index.html', supabase: 'Novas tabelas tb_versoes_prod e tb_termos_versoes (RLS: só o admin master).', implementado: 'Resumo do mês na Gestão financeira; aba Gestão Admin > Versões em PROD (só admin master); 6 meses mais recentes com Ver anteriores (x).', testar: 'Resumo do mês na Gestão financeira, aba Versões em PROD e botão Ver anteriores com mais de 6 meses.' },
+            { versao: 'V180', data: '2026-12-11', github: 'Commit 0d483d2 · arquivo index.html', supabase: 'Sem alteração.', implementado: 'Resumo do mês na linha de cada mês do Histórico de Operações: Gain/Loss e taxa de acerto, pontos, resultado líquido (só operações, líquido de custos) e saldo do último dia do mês. Mês corrente com a etiqueta "em andamento". Guia atualizado.', testar: '1) Cada mês mostra os números certos. 2) Clicar no resumo abre e fecha o mês. 3) Celular: o resultado aparece sem rolar a tabela.' },
+            { versao: 'V179', data: '2026-12-08', github: 'Commits 4734f5a e 7066dd8 · arquivo index.html', supabase: 'Sem alteração.', implementado: 'As funcionalidades (Nova operação, Nota do dia, Financeiro, Notificações, Setups, Tema, Guia e demais) abrem como página inteira, sem nada visível atrás; confirmações continuam como janela. Inclui a V178: em Nova operação a H. Entrada vem com a hora do computador, a H. Saída vem vazia e há validações (saída obrigatória, não pode ser antes da entrada). Guia atualizado.', testar: '1) Abrir Nova operação, Nota do dia, Mais lançamentos > Financeiro, o sino, Gerenciar setups, Tema e o Guia: nada atrás e o Fechar funciona. 2) Excluir uma operação ainda abre como janela. 3) Nova operação: entrada com a hora atual, saída vazia; salvar sem saída avisa; saída antes da entrada é recusada.' },
+            { versao: 'V177', data: '2026-12-08', github: 'Commits 456c9b7 e f676da8 · arquivo index.html', supabase: 'Sem alteração.', implementado: 'Botão ↻ Atualizar no cabeçalho (no celular só o ícone) e dentro de Notificações (só admin master); versão no rodapé de Opções (só admin master); tela "Entrando…" com candles ao entrar, também depois do ↻ Atualizar. Inclui V174 a V176. Correção direta em produção no mesmo dia: a tela Entrando aparece já no clique e fica até os dados carregarem. Guia atualizado.', testar: '1) ↻ Atualizar: recarrega sem mostrar a tela de login. 2) Opções: a versão aparece só para o admin master. 3) Entrar: a tela de candles aparece até o app carregar.' },
+            { versao: 'V173', data: '2026-12-08', github: 'Commit 697a960 · arquivo index.html', supabase: 'Sem alteração.', implementado: 'Relatórios com visão geral em cards, um por item, que abrem o item completo. Guia atualizado.', testar: '1) Relatórios: os cards aparecem antes dos itens. 2) Tocar num card abre o item e rola até ele. 3) Cards com menos de 30 operações mostram o aviso.' },
+            { versao: 'V172', data: '2026-12-08', github: 'Commit 326683a · arquivo index.html', supabase: 'Sem alteração.', implementado: 'Capital Curve com seletor de mês: Todo o período ou um mês; no modo operações acumula do zero no mês, no modo capital começa pelo saldo inicial.', testar: '1) Trocar o mês no gráfico nos dois modos (capital atual e só operações). 2) Todo o período volta ao gráfico completo.' }
+        ];
+        const verNum = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
+        async function verList(kind) {
+            const col = kind === 'termos' ? 'termos_versoes' : 'versoes_prod';
+            if (MODE === 'claude') {
+                const c = hmoDb.collection(col); let docs = (await c.get()).docs;
+                window._verSeeded = window._verSeeded || {};
+                if (!docs.length && !window._verSeeded[kind]) {   // só no HMO: exemplos para ver o layout (em produção as linhas vêm da tabela)
+                    window._verSeeded[kind] = true;
+                    if (kind === 'termos') await c.add({ versao: '2026-12-11', data: '2026-12-11', tipos: ['termos', 'privacidade'], resumo: 'Exemplo (aparece só no HMO): como uma mudança nos Termos será registrada.', mudou: 'Aqui entra o que mudou, item por item.', aviso: 'Aviso ao abrir o app, com o botão “Ler os Termos”.', veio_com: 'Vnnn · commit', onde: 'Opções › Termos de uso e Privacidade', exemplo: true });
+                    else for (const r of VER_SEED) await c.add(r);
+                    docs = (await c.get()).docs;
+                }
+                return docs.map(d => ({ id: d.id, ...d.data() }));
+            }
+            const { data, error } = await sb.from(kind === 'termos' ? 'tb_termos_versoes' : 'tb_versoes_prod').select('*');
+            if (error) throw error; return data || [];
         }
         // custo mensal equivalente: mensal = valor cheio; anual-rateado = valor/12; pontual não entra na recorrência
         function despMensal(d) { return d.tipo === 'anual-rateado' ? num(d.valor) / 12 : d.tipo === 'mensal' ? num(d.valor) : 0; }
@@ -4687,6 +4754,20 @@ hmoDb = db;
 
         let flows = [], chartMode = 'capital', chartMonth = '';
         let expandedOps, expandedFlow;   
+        // V181: o histórico mostra os 6 meses mais recentes (com lançamentos); o resto abre em "Ver anteriores (x)"
+        let olderOps = false, olderFlow = false;
+        const MESES_VISIVEIS = 6;
+        function monthWindow(keys, showAll, expanded) {
+            const desc = keys.slice().sort().reverse();
+            if (desc.length <= MESES_VISIVEIS) return { set: null, hidden: 0, all: false, many: false };
+            const all = showAll || (expanded && desc.indexOf(expanded) >= MESES_VISIVEIS);
+            return { set: all ? null : new Set(desc.slice(0, MESES_VISIVEIS)), hidden: desc.length - MESES_VISIVEIS, all, many: true };
+        }
+        function olderRow(kind, w, cols) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td colspan="${cols}" class="p-0"><button type="button" data-act="older" data-kind="${kind}" class="w-full px-4 py-3 text-xs font-semibold text-blue-300 hover:text-blue-200 text-center">${w.all ? '▲ Ver menos (só os 6 meses mais recentes)' : `▼ Ver anteriores (${w.hidden})`}</button></td>`;
+            return tr;
+        }
         let lastCurMonth;
         function curMonthKey() { const [y, m] = todayLocalISO().split('-'); return `${y}-${m}`; }
         // Mês atual sempre abre expandido (se tiver lançamentos); na virada do mês, o novo mês assume.
@@ -4698,6 +4779,19 @@ hmoDb = db;
             const tr = document.createElement('tr');
             tr.className = 'bg-gray-900/60 hover:bg-cardHover transition';
             const sign = `<span class="inline-block w-4 text-center font-mono">${open ? '−' : '+'}</span>`;
+            if (kind === 'flow' && st) {
+                // V181: resumo do mês na movimentação financeira (depósitos × saques e aporte líquido)
+                const net = Math.round((st.dep - st.saq) * 100) / 100, c = net >= 0 ? 'gl-pos' : 'gl-neg';
+                const money = (net >= 0 ? '▲ +R$ ' : '▼ −R$ ') + brl(Math.abs(net));
+                const cnt = `↓ ${st.nd} ${st.nd === 1 ? 'depósito' : 'depósitos'} · ↑ ${st.ns} ${st.ns === 1 ? 'saque' : 'saques'}`;
+                const fb = (inner, cl) => `<button type="button" data-act="month" data-month="${key}" aria-expanded="${open}" class="w-full ${cl}">${inner}</button>`;
+                tr.innerHTML =
+                    `<td colspan="2" class="p-0 hidden sm:table-cell">${fb(`${sign}<span class="font-semibold text-gray-200">${m}/${y} – ${n} ${noun}</span><span class="font-normal text-gray-400"> · ${cnt}</span>`, 'text-left px-4 py-3 text-xs flex items-center gap-1')}</td>` +
+                    `<td class="p-0 text-right hidden sm:table-cell">${fb(`<span class="font-mono font-bold ${c}">${money}</span><span class="block text-[10px] font-normal text-gray-400">aporte líquido</span>`, 'text-right px-3 py-2 text-xs')}</td>` +
+                    `<td colspan="3" class="p-0 hidden sm:table-cell"></td>` +
+                    `<td colspan="6" class="p-0 sm:hidden"><div style="position:sticky;left:0;width:calc(100vw - 34px)">${fb(`<span class="flex items-center justify-between gap-2 px-3 py-3 text-xs"><span class="min-w-0"><span class="font-semibold text-gray-200">${sign}${m}/${y} – ${n} mov.</span><span class="block text-[11px] text-gray-400 pl-4">${cnt}</span></span><span class="text-right whitespace-nowrap"><span class="font-mono font-bold ${c}">${money}</span><span class="block text-[10px] text-gray-400">aporte líquido</span></span></span>`, 'text-left')}</div></td>`;
+                return tr;
+            }
             if (kind !== 'ops' || !st) {
                 tr.innerHTML = `<td colspan="${kind === 'ops' ? 13 : 6}" class="p-0"><button type="button" data-act="month" data-month="${key}" aria-expanded="${open}" class="w-full text-left px-4 py-3 text-xs font-semibold text-gray-200 flex items-center gap-2">${sign}${m}/${y} – ${n} ${noun}</button></td>`;
                 return tr;
@@ -4829,6 +4923,7 @@ hmoDb = db;
             if (!b) return;
             const a = b.dataset.act, id = b.dataset.id;
             if (a === 'month') { toggleMonth('flow', b.dataset.month); return; }
+            if (a === 'older') { olderFlow = !olderFlow; processAndRender(); return; }
             if (a === 'edit') { pendingFlowDeleteId = null; openFlowModal(id); }
             else if (a === 'ask') { pendingFlowDeleteId = id; processAndRender(); }
             else if (a === 'cancel') { pendingFlowDeleteId = null; processAndRender(); }
@@ -4960,10 +5055,14 @@ hmoDb = db;
             const flowKeys = Object.keys(flowCount);
             checkMonthRollover();
             if (expandedFlow === undefined || (expandedFlow !== null && !flowCount[expandedFlow])) expandedFlow = flowCount[curMonthKey()] ? curMonthKey() : (flowKeys.length ? flowKeys[0] : null);
+            const flowStat = {};
+            desc.forEach(f => { const k = monthKey(f.date), v = Number(f.amount) || 0, st = flowStat[k] || (flowStat[k] = { dep: 0, saq: 0, nd: 0, ns: 0 }); if (f.type === 'Saque') { st.saq += v; st.ns++; } else { st.dep += v; st.nd++; } });
+            const winF = monthWindow(flowKeys, olderFlow, expandedFlow);
             let lastFk = null;
             desc.forEach(f => {
                 const fk = monthKey(f.date);
-                if (fk !== lastFk) { lastFk = fk; tb.appendChild(monthRow('flow', fk, flowCount[fk], expandedFlow === fk)); }
+                if (winF.set && !winF.set.has(fk)) return;
+                if (fk !== lastFk) { lastFk = fk; tb.appendChild(monthRow('flow', fk, flowCount[fk], expandedFlow === fk, flowStat[fk])); }
                 if (fk !== expandedFlow) return;
                 const isDep = f.type !== 'Saque', v = Number(f.amount) || 0, conf = pendingFlowDeleteId === f.id;
                 const tr = document.createElement('tr');
@@ -4984,6 +5083,7 @@ hmoDb = db;
                     </td>`;
                 tb.appendChild(tr);
             });
+            if (winF.many) tb.appendChild(olderRow('flow', winF, 6));
             updateChart(view, sorted);
             renderFlowSummary(net, sorted);
             if (!$('panelReport').classList.contains('hidden')) renderReports();
